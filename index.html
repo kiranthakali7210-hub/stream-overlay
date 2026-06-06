@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Stream Tasklist</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: transparent;
+    font-family: 'DM Sans', sans-serif;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .overlay {
+    background: rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 0.5px solid rgba(255, 255, 255, 0.45);
+    border-radius: 14px;
+    padding: 12px 14px;
+    width: 300px;
+    position: absolute;
+    top: 20px;
+    left: 20px;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    padding-bottom: 9px;
+    border-bottom: 0.5px solid rgba(255, 255, 255, 0.3);
+    cursor: move;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: none;
+  }
+
+  .title { font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.9); letter-spacing: 0.08em; text-transform: uppercase; }
+  .badge { font-size: 11px; font-weight: 500; color: rgba(255,255,255,0.55); margin-left: 7px; }
+
+  .controls { display: flex; gap: 4px; }
+  .ctrl-btn {
+    background: none; border: none; cursor: pointer;
+    width: 26px; height: 26px; border-radius: 5px;
+    display: flex; align-items: center; justify-content: center;
+    color: rgba(255,255,255,0.5); font-size: 15px;
+    transition: background 0.15s, color 0.15s;
+  }
+  .ctrl-btn:hover, .ctrl-btn:active { background: rgba(255,255,255,0.15); color: rgba(255,255,255,0.9); }
+
+  .progress-bar { height: 2px; background: rgba(255,255,255,0.15); border-radius: 99px; margin-bottom: 10px; overflow: hidden; }
+  .progress-fill { height: 100%; background: rgba(255,255,255,0.7); border-radius: 99px; transition: width 0.4s cubic-bezier(.4,0,.2,1); }
+
+  .task-list { display: flex; flex-direction: column; gap: 1px; }
+
+  .task {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 4px; border-radius: 7px;
+    transition: background 0.15s;
+  }
+  .task:hover, .task:active { background: rgba(255,255,255,0.1); }
+
+  .check {
+    width: 20px; height: 20px; flex-shrink: 0;
+    border: 1.5px solid rgba(255,255,255,0.4);
+    border-radius: 5px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s, border-color 0.2s;
+    background: rgba(255,255,255,0.08);
+  }
+  .task.done .check { background: rgba(255,255,255,0.75); border-color: rgba(255,255,255,0.75); }
+  .check svg { opacity: 0; transition: opacity 0.15s; }
+  .task.done .check svg { opacity: 1; }
+
+  .task-text {
+    flex: 1; font-size: 14px; color: rgba(255,255,255,0.88);
+    line-height: 1.3; cursor: text;
+    border-radius: 4px; padding: 2px 4px;
+    outline: none; word-break: break-word;
+    transition: color 0.2s;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .task.done .task-text { color: rgba(255,255,255,0.35); text-decoration: line-through; text-decoration-color: rgba(255,255,255,0.22); }
+  .task-text[contenteditable="true"] { background: rgba(255,255,255,0.12); caret-color: white; }
+
+  .del-btn {
+    opacity: 0; background: none; border: none; cursor: pointer;
+    color: rgba(255,255,255,0.35); font-size: 18px;
+    padding: 2px 5px; border-radius: 4px;
+    transition: opacity 0.15s, color 0.15s; line-height: 1; flex-shrink: 0;
+  }
+  .task:hover .del-btn, .task:active .del-btn { opacity: 1; }
+  .del-btn:hover { color: rgba(255,100,100,0.9); }
+
+  .add-row {
+    display: flex; gap: 6px; margin-top: 9px;
+    padding-top: 9px; border-top: 0.5px solid rgba(255,255,255,0.18);
+  }
+  .add-input {
+    flex: 1; font-family: 'DM Sans', sans-serif; font-size: 14px;
+    border: 0.5px solid rgba(255,255,255,0.3);
+    border-radius: 7px; padding: 7px 10px;
+    background: rgba(255,255,255,0.1); color: white; outline: none;
+    transition: border-color 0.15s, background 0.15s;
+    -webkit-appearance: none;
+  }
+  .add-input:focus { border-color: rgba(255,255,255,0.6); background: rgba(255,255,255,0.15); }
+  .add-input::placeholder { color: rgba(255,255,255,0.35); }
+
+  .add-btn {
+    background: rgba(255,255,255,0.2); color: rgba(255,255,255,0.9);
+    border: 0.5px solid rgba(255,255,255,0.35);
+    border-radius: 7px; padding: 7px 13px;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500;
+    cursor: pointer; transition: background 0.15s; white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .add-btn:hover, .add-btn:active { background: rgba(255,255,255,0.32); }
+
+  .empty { font-size: 13px; color: rgba(255,255,255,0.35); text-align: center; padding: 12px 0; }
+  .hint { font-size: 10px; color: rgba(255,255,255,0.28); text-align: center; margin-top: 8px; padding-top: 7px; border-top: 0.5px solid rgba(255,255,255,0.1); letter-spacing: 0.01em; }
+</style>
+</head>
+<body>
+
+<div class="overlay" id="overlay">
+  <div class="header" id="dragHandle">
+    <div style="display:flex;align-items:center">
+      <span class="title">Tasks</span>
+      <span class="badge" id="progressBadge">0 / 0</span>
+    </div>
+    <div class="controls">
+      <button class="ctrl-btn" title="Clear completed" onclick="clearDone()"><i class="ti ti-checks"></i></button>
+      <button class="ctrl-btn" title="Reset all" onclick="resetAll()"><i class="ti ti-refresh"></i></button>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+  <div class="task-list" id="taskList"></div>
+  <div class="add-row">
+    <input class="add-input" id="addInput" placeholder="Add a task..." maxlength="80" />
+    <button class="add-btn" onclick="addTask()">Add</button>
+  </div>
+  <div class="hint">tap text to edit &nbsp;·&nbsp; swipe checkbox to complete &nbsp;·&nbsp; auto-saved</div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'stream_tasks_v1';
+
+  const defaultTasks = [
+    { id: 1, text: "Intro & welcome viewers", done: false },
+    { id: 2, text: "Show today's route on map", done: false },
+    { id: 3, text: "Visit the market", done: false },
+    { id: 4, text: "Street food tasting", done: false },
+    { id: 5, text: "Outro & shoutouts", done: false },
+  ];
+
+  function load() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved ? JSON.parse(saved) : defaultTasks;
+    } catch(e) { return defaultTasks; }
+  }
+
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); } catch(e) {}
+  }
+
+  let tasks = load();
+  let nextId = tasks.reduce((m, t) => Math.max(m, t.id), 0) + 1;
+
+  function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  function render() {
+    const list = document.getElementById('taskList');
+    const badge = document.getElementById('progressBadge');
+    const fill = document.getElementById('progressFill');
+    const done = tasks.filter(t => t.done).length;
+    const total = tasks.length;
+    badge.textContent = done + ' / ' + total;
+    fill.style.width = total ? Math.round(done / total * 100) + '%' : '0%';
+    if (!tasks.length) { list.innerHTML = '<div class="empty">No tasks yet</div>'; return; }
+    list.innerHTML = tasks.map(t => `
+      <div class="task${t.done ? ' done' : ''}" data-id="${t.id}">
+        <div class="check" onclick="toggle(${t.id})">
+          <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+            <path d="M1 4L3.5 6.5L9 1" stroke="#333" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span class="task-text"
+          contenteditable="false"
+          onclick="startEdit(this,${t.id})"
+          onblur="saveEdit(this,${t.id})"
+          onkeydown="editKey(event,this,${t.id})">${esc(t.text)}</span>
+        <button class="del-btn" onclick="del(${t.id})" aria-label="Remove">×</button>
+      </div>
+    `).join('');
+  }
+
+  function startEdit(el, id) {
+    el.contentEditable = 'true';
+    el.focus();
+    const r = document.createRange(), s = window.getSelection();
+    r.selectNodeContents(el); r.collapse(false);
+    s.removeAllRanges(); s.addRange(r);
+  }
+  function saveEdit(el, id) {
+    el.contentEditable = 'false';
+    const text = el.textContent.trim();
+    if (!text) { del(id); return; }
+    tasks = tasks.map(t => t.id === id ? { ...t, text } : t);
+    save();
+  }
+  function editKey(e, el, id) {
+    if (e.key === 'Enter') { e.preventDefault(); el.blur(); }
+    if (e.key === 'Escape') { el.contentEditable = 'false'; }
+  }
+
+  function toggle(id) { tasks = tasks.map(t => t.id === id ? { ...t, done: !t.done } : t); save(); render(); }
+  function del(id) { tasks = tasks.filter(t => t.id !== id); save(); render(); }
+  function clearDone() { tasks = tasks.filter(t => !t.done); save(); render(); }
+  function resetAll() { tasks = tasks.map(t => ({ ...t, done: false })); save(); render(); }
+
+  function addTask() {
+    const inp = document.getElementById('addInput');
+    const text = inp.value.trim();
+    if (!text) return;
+    tasks.push({ id: nextId++, text, done: false });
+    inp.value = ''; save(); render();
+  }
+
+  document.getElementById('addInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addTask();
+  });
+
+  // Drag — mouse
+  const overlay = document.getElementById('overlay');
+  const handle = document.getElementById('dragHandle');
+  let dragging = false, ox = 0, oy = 0;
+
+  handle.addEventListener('mousedown', e => {
+    dragging = true;
+    ox = e.clientX - overlay.offsetLeft;
+    oy = e.clientY - overlay.offsetTop;
+    e.preventDefault();
+  });
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    overlay.style.left = Math.max(0, e.clientX - ox) + 'px';
+    overlay.style.top = Math.max(0, e.clientY - oy) + 'px';
+  });
+  document.addEventListener('mouseup', () => { dragging = false; });
+
+  // Drag — touch
+  handle.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    dragging = true;
+    ox = t.clientX - overlay.offsetLeft;
+    oy = t.clientY - overlay.offsetTop;
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!dragging) return;
+    const t = e.touches[0];
+    overlay.style.left = Math.max(0, t.clientX - ox) + 'px';
+    overlay.style.top = Math.max(0, t.clientY - oy) + 'px';
+    e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('touchend', () => { dragging = false; });
+
+  render();
+</script>
+</body>
+</html>
